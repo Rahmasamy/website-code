@@ -2,7 +2,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "dev": "tsx watch src/server",
+    "dev": "tsx watch --include \"src/**/*.ts\" src/server",
     "start": "node dist/server.js",
     "migrate:latest": "tsx node_modules/knex/bin/cli.js migrate:latest",
     "migrate:rollback": "tsx node_modules/knex/bin/cli.js migrate:rollback",
