@@ -1,0 +1,18 @@
+# Keep secrets, local artifacts and VCS data out of the image build context.
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+!.env.docker.example
+*.log
+.git
+.idea
+.vscode
+Dockerfile
+.dockerignore
+todo
+workflow
+guidelines.txt
+DAFA_*.md

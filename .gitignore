@@ -1,0 +1,8 @@
+# Secrets and machine-local config (templates *.example are committed)
+.env
+.env.*
+!.env.example
+
+# Cloudflare Origin Certificate and key (production server only)
+docker/nginx/certs/*
+!docker/nginx/certs/README.md

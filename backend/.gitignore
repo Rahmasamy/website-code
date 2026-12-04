@@ -1,0 +1,10 @@
+node_modules
+dist
+.idea
+.env
+*.zip
+*.7z
+playskills
+.env.*
+!.env.example
+!.env.docker.example

@@ -1,0 +1,78 @@
+# DAFA stack: shared service definitions (spec docs-hub/specs/dockerization.md, ADR-0014).
+# Never run this file alone; combine it with an overlay:
+#   dev:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#   prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Variables come from the git-ignored root .env (template: .env.example).
+
+name: dafa
+
+x-backend-env-file: &backend-env-file
+  - path: ${BACKEND_ENV_FILE:-./backend/.env.docker}
+    required: true
+
+# Wiring shared by migrate and backend: always points at the compose services and the database
+# created from the same POSTGRES_* values, so credentials cannot drift.
+x-backend-wiring: &backend-wiring
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_USERNAME: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  DB_NAME: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-off: applies pending migrations, then exits. The backend starts only if it succeeds.
+  migrate:
+    build:
+      context: ./backend
+    env_file: *backend-env-file
+    environment:
+      <<: *backend-wiring
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+    env_file: *backend-env-file
+    environment:
+      <<: *backend-wiring
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  redisdata:

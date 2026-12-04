@@ -1,0 +1,40 @@
+Configuration and security
+
+Make Logs production level (levels. timestamps. metadata. unified. no emoiis)
+Treat the JWT secret and all environment variables as required. Don't set fallback defaults, and don't start the app if a required variable is missing. [6]
+Don't hardcode security settings such as hashing rounds in the codebase. Load them from configuration. [7]
+Add rate limiting to the login endpoint. [18]
+
+Code structure
+
+Add a repository layer between services and the database, to keep the code clean. [9]
+Use classes so you can take advantage of dependency injection. [10]
+Define constants and enums instead of literal strings. [5]
+Define HTTP status codes once and reuse them in all controllers. [11]
+Move time handling into time utilities instead of inline numbers. [2]
+Move slug generation into the string utilities. [19]
+
+Database design
+
+Add a customers table that references the users table. [12]
+Don't use database column defaults. They have hidden bugs in incidents, for example when stock or price was forgotten and no error appeared. [13]
+Use naming conventions for indexes and foreign keys: idx_<table>_<column> and fk_<table>_<column>. [14]
+Write migrations in raw SQL. [15]
+Limit string columns to realistic lengths. [16]
+Index the columns you will actually query: product name (for search), price, stock, role, and any others. [17]
+
+Queries and API behavior
+
+Never use SELECT *. Select only the columns you need. [24]
+Avoid N+1 queries. [20]
+For pure existence checks, use an EXISTS query instead of fetching the record. [22]
+When creating a product, reject it if the name or slug already exists. [21]
+Make pagination and filtering reusable. List endpoints should support a flexible, whitelisted query syntax, for example ?created_at[gte]=2025-01-01&price[lte]=20. [23]
+Support idempotency (repeated identical requests must not repeat their effects). [25]
+
+Observability and health
+
+Log errors with formal context, including the stack trace. [4]
+Add a correlation ID to requests and include it in every log line. [26]
+Make the health check test dependency connections, such as the database. [3]
+Add a missing database ping function for the health check to use. [8]
