@@ -6,41 +6,45 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/shared/components/common/Input/Input";
 import { Button } from "@/shared/components/common/Buttons/Button";
 import { MailIcon, ArrowRightIcon } from "@/shared/components/icons/Icons";
+import { getErrorMessage, getFieldErrors } from "@/shared/lib/utils/Error/get-error-message";
 import { AuthSplitLayout } from "./AuthSplitLayout";
 import { RegisterProgress } from "./RegisterProgress";
+import { AuthFormError } from "./AuthFormError";
+import { useForgetPassword } from "../hooks/useForgetPassword";
+import { AUTH_ROUTES, verifyOtpUrl } from "../config/api.config";
 
 interface ForgotPasswordFormProps {
   showTopBar?: boolean;
 }
 
-export function ForgotPasswordForm({
-  showTopBar = true,
-}: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ showTopBar = true }: ForgotPasswordFormProps) {
   const router = useRouter();
+  const requestPasswordReset = useForgetPassword();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-
-  const routes = {
-    login: "/login",
-    otp: "/verify-otp",
-          };
+  const [formError, setFormError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !email.includes("@")) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("من فضلك أدخلي بريد إلكتروني صحيح لإرسال رمز التحقق");
       return;
     }
 
     setError("");
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      router.push(
-        `${routes.otp}?flow=reset&email=${encodeURIComponent(email)}`
-      );
-    }, 900);
+    setFormError(null);
+    // The backend answers the same way whether or not the email is registered (no account enumeration).
+    requestPasswordReset.mutate(
+      { email: trimmedEmail },
+      {
+        onSuccess: () => router.push(verifyOtpUrl("reset", trimmedEmail)),
+        onError: (err) => {
+          setError(getFieldErrors(err).email ?? "");
+          setFormError(getErrorMessage(err));
+        },
+      },
+    );
   };
 
   return (
@@ -55,39 +59,36 @@ export function ForgotPasswordForm({
     >
       <RegisterProgress currentStep={1} />
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <AuthFormError message={formError} />
+
         <Input
           label="البريد الإلكتروني المسجّل"
           type="email"
           dir="ltr"
           className="text-right"
           placeholder="name@example.com"
+          autoComplete="email"
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
             if (error) setError("");
           }}
           error={error}
-          helperText="سيصلك كود التحقق (OTP) على هذا البريد خلال ثوانٍ"
+          helperText="لو البريد مسجّل لدينا، هيوصلك كود التحقق (OTP) خلال ثوانٍ"
           icon={<MailIcon size={18} />}
           iconPosition="right"
         />
 
         <div className="pt-2">
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            isLoading={isLoading}
-          >
+          <Button type="submit" variant="primary" size="lg" fullWidth isLoading={requestPasswordReset.isPending}>
             إرسال رمز التحقق (OTP)
           </Button>
         </div>
 
         <div className="pt-2 text-center">
           <Link
-            href={routes.login}
+            href={AUTH_ROUTES.LOGIN}
             className="inline-flex items-center gap-1.5 text-small font-semibold text-taupe-dark hover:underline"
           >
             <ArrowRightIcon size={16} />

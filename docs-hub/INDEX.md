@@ -79,6 +79,7 @@ Start here. Agents and contributors read the root [`CLAUDE.md`](../CLAUDE.md), t
 | [quality/frontend-quality-gates.md](quality/frontend-quality-gates.md) | Definition of done for frontend changes |
 | [quality/accessibility-checklist.md](quality/accessibility-checklist.md) | WCAG 2.1 AA checklist per page/component |
 | [operations/frontend-quickstart.md](operations/frontend-quickstart.md) | Setup and checks |
+| [operations/deployment-and-environments.md](operations/deployment-and-environments.md) | Docker dev/prod stack, production deployment, backups and restore |
 
 ## Feature specs
 
@@ -87,7 +88,7 @@ Feature specifications live in `docs-hub/specs/<feature>.md` (shared part + Back
 | Spec | Status |
 |---|---|
 | [specs/authentication.md](specs/authentication.md) | Approved 2026-12-04; backend in progress |
-| [specs/dockerization.md](specs/dockerization.md) | Approved 2026-12-04; backend phase in progress |
+| [specs/dockerization.md](specs/dockerization.md) | Approved 2026-12-04; backend phase built and verified (AC1-AC10); frontend phase pending |
 
 ## Decisions
 
@@ -107,6 +108,7 @@ Feature specifications live in `docs-hub/specs/<feature>.md` (shared part + Back
 | [adr/0012-launch-scope-and-frontend-cleanup.md](adr/0012-launch-scope-and-frontend-cleanup.md) | Both | Accepted |
 | [adr/0013-rotating-refresh-tokens.md](adr/0013-rotating-refresh-tokens.md) | Backend | Accepted |
 | [adr/0014-container-setup.md](adr/0014-container-setup.md) | System | Accepted |
+| [adr/0015-frontend-data-layer-and-api-proxy.md](adr/0015-frontend-data-layer-and-api-proxy.md) | Frontend | Accepted |
 
 ## Conventions for docs
 

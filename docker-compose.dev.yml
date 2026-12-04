@@ -1,3 +1,4 @@
+
 # Development overlay. Default host ports avoid local services: Postgres 5433, Redis 6380, backend 5000
 # (override with POSTGRES_HOST_PORT, REDIS_HOST_PORT, BACKEND_HOST_PORT in .env if they are taken).
 #   Infrastructure only (run the backend on the host):

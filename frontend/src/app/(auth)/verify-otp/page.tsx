@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function VerifyOtpPage() {
-  return <VerifyOtpForm showTopBar={true} routeStyle="standalone" />;
+  return <VerifyOtpForm showTopBar={true} />;
 }

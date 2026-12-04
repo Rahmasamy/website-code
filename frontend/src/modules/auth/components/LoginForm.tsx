@@ -5,58 +5,72 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Input } from "@/shared/components/common/Input/Input";
 import { Button } from "@/shared/components/common/Buttons/Button";
-import {
-  MailIcon,
-  LockIcon,
-  EyeIcon,
-  EyeOffIcon,
-  GoogleIcon,
-} from "@/shared/components/icons/Icons";
+import { MailIcon, LockIcon, EyeIcon, EyeOffIcon } from "@/shared/components/icons/Icons";
+import { isApiError } from "@/shared/types/api-error";
+import { getErrorMessage, getFieldErrors } from "@/shared/lib/utils/Error/get-error-message";
+import { getSafeRedirect, NEXT_PARAM } from "@/shared/lib/utils/Auth/auth-session";
 import { AuthSplitLayout } from "./AuthSplitLayout";
+import { AuthFormError } from "./AuthFormError";
+import { useLogin } from "../hooks/useLogin";
+import { useResendVerification } from "../hooks/useVerifyOtp";
+import { AUTH_ROUTES, verifyOtpUrl } from "../config/api.config";
 
 interface LoginFormProps {
   showTopBar?: boolean;
 }
 
-export function LoginForm({
-  showTopBar = true,
-}: LoginFormProps) {
+type LoginField = "email" | "password";
+
+export function LoginForm({ showTopBar = true }: LoginFormProps) {
   const router = useRouter();
+  const login = useLogin();
+  const resendVerification = useResendVerification();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [error, setError] = useState<{ email?: string; password?: string }>({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<LoginField, string>>>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const routes = {
-    register: "/register",
-    forgot: "/forgot-password",
-    success: "/profile",
+  const clearFieldError = (field: LoginField) => {
+    if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const nextErrors: { email?: string; password?: string } = {};
-
+    const nextErrors: Partial<Record<LoginField, string>> = {};
     if (!email.trim() || !email.includes("@")) {
       nextErrors.email = "من فضلك أدخلي بريد إلكتروني صحيح";
     }
-    if (!password || password.length < 6) {
-      nextErrors.password = "كلمة المرور يجب أن لا تقل عن 6 أحرف";
+    if (!password) {
+      nextErrors.password = "من فضلك أدخلي كلمة المرور";
     }
-
     if (Object.keys(nextErrors).length > 0) {
-      setError(nextErrors);
+      setFieldErrors(nextErrors);
       return;
     }
 
-    setError({});
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      router.push(routes.success);
-    }, 900);
+    setFieldErrors({});
+    setFormError(null);
+    const trimmedEmail = email.trim();
+    login.mutate(
+      { email: trimmedEmail, password },
+      {
+        onSuccess: () => {
+          const next = new URLSearchParams(window.location.search).get(NEXT_PARAM);
+          router.replace(getSafeRedirect(next, AUTH_ROUTES.AFTER_SIGN_IN));
+        },
+        onError: (error) => {
+          if (isApiError(error) && error.code === "EMAIL_NOT_VERIFIED") {
+            // Send a fresh code and continue on the verification page.
+            resendVerification.mutate({ email: trimmedEmail });
+            router.push(verifyOtpUrl("register", trimmedEmail));
+            return;
+          }
+          setFieldErrors(getFieldErrors(error));
+          setFormError(getErrorMessage(error));
+        },
+      },
+    );
   };
 
   return (
@@ -68,19 +82,22 @@ export function LoginForm({
       visualTitle="كل بوكس من دفا يُجهّز بحب وعناية"
       visualSubtitle="تابعي حالة طلبك خطوة بخطوة واحفظي هداياكِ المفضلة للمناسبات القادمة."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <AuthFormError message={formError} />
+
         <Input
           label="البريد الإلكتروني"
           type="email"
           dir="ltr"
           className="text-right"
           placeholder="name@example.com"
+          autoComplete="email"
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            if (error.email) setError((prev) => ({ ...prev, email: undefined }));
+            clearFieldError("email");
           }}
-          error={error.email}
+          error={fieldErrors.email}
           icon={<MailIcon size={18} />}
           iconPosition="right"
         />
@@ -91,13 +108,13 @@ export function LoginForm({
             label="كلمة المرور"
             type={showPassword ? "text" : "password"}
             placeholder="••••••••"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (error.password)
-                setError((prev) => ({ ...prev, password: undefined }));
+              clearFieldError("password");
             }}
-            error={error.password}
+            error={fieldErrors.password}
             icon={<LockIcon size={18} />}
             iconPosition="right"
             className="pl-11"
@@ -112,20 +129,10 @@ export function LoginForm({
           </button>
         </div>
 
-        {/* Remember me & Forgot Password */}
-        <div className="flex items-center justify-between pt-1">
-          <label className="inline-flex items-center gap-2 text-small text-charcoal cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded border-border accent-[#6F574C] cursor-pointer"
-            />
-            <span>تذكّريني</span>
-          </label>
-
+        {/* Forgot Password */}
+        <div className="flex items-center justify-end pt-1">
           <Link
-            href={routes.forgot}
+            href={AUTH_ROUTES.FORGOT_PASSWORD}
             className="text-small font-semibold text-taupe-dark hover:underline"
           >
             نسيتِ كلمة المرور؟
@@ -134,43 +141,15 @@ export function LoginForm({
 
         {/* Submit CTA */}
         <div className="pt-2">
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            isLoading={isLoading}
-          >
+          <Button type="submit" variant="primary" size="lg" fullWidth isLoading={login.isPending}>
             تسجيل الدخول
           </Button>
         </div>
 
-        {/* Divider */}
-        <div className="relative flex items-center py-2">
-          <div className="flex-grow border-t border-border" />
-          <span className="flex-shrink mx-4 text-caption text-text-muted font-medium">
-            أو المتابعة عبر
-          </span>
-          <div className="flex-grow border-t border-border" />
-        </div>
-
-        {/* Google Login */}
-        <button
-          type="button"
-          onClick={() => router.push(routes.success)}
-          className="w-full h-11 rounded-full bg-white border border-border hover:border-taupe hover:bg-cream/50 text-charcoal font-medium text-small flex items-center justify-center gap-2.5 transition-all cursor-pointer"
-        >
-          <GoogleIcon size={18} />
-          <span>تسجيل الدخول بحساب Google</span>
-        </button>
-
         {/* Register Redirect */}
         <p className="text-center text-small text-text-muted pt-3">
           ليس لديكِ حساب بعد؟{" "}
-          <Link
-            href={routes.register}
-            className="font-bold text-taupe-dark hover:underline"
-          >
+          <Link href={AUTH_ROUTES.REGISTER} className="font-bold text-taupe-dark hover:underline">
             أنشئي حساباً جديداً
           </Link>
         </p>

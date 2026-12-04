@@ -124,7 +124,10 @@ Legend: 🌐 public · 👤 customer (logged in) · 🧑‍🎁 guest or custome
 |---|---|---|---|
 | POST | `/api/auth/register` | 🌐 | Built |
 | POST | `/api/auth/login` | 🌐 (rate-limited) | Built |
-| POST | `/api/auth/logout` | 👤 | Planned |
+| POST | `/api/auth/logout` | refresh cookie | Built |
+| POST | `/api/auth/logout-all` | 👤 | Built |
+| POST | `/api/auth/verify-email` | 🌐 | Built |
+| POST | `/api/auth/resend-verification` | 🌐 🔁 | Built |
 | POST | `/api/auth/refresh` | refresh cookie | Built |
 | POST | `/api/auth/forget-password` | 🌐 🔁 | Built |
 | POST | `/api/auth/reset-password` | 🌐 | Built |
@@ -207,7 +210,7 @@ Ownership follows [module-boundaries.md](module-boundaries.md). Conventions from
 
 ```
  users ─┬─< customer_addresses                     categories ─< products >─ brands
-        ├─< password_resets                                     │  ├─< product_images
+        ├─< auth_otps, refresh_tokens                               │  ├─< product_images
         ├─< carts ─< cart_items >───────────────┐               │  └─< product_variants ── inventory_items
         └─< orders ─< order_items ─< order_item_components      │            └─< stock_movements
                ├─< order_status_history         │  collections ─< collection_items >─ products
@@ -219,7 +222,7 @@ Ownership follows [module-boundaries.md](module-boundaries.md). Conventions from
 | Module | Table | Key columns (indicative) | Notes |
 |---|---|---|---|
 | Identity & Access | `users` (built) | email, phone, name, password_hash, system_role | owned by Customer Profiles |
-| | `password_resets` (built) | user_id, otp_hash, expires_at, consumed_at | |
+| | `auth_otps`, `refresh_tokens` (built) | see data-model.md | ADR-0013 |
 | Customer Profiles | `customer_addresses` (built) | user_id, label, city, street, lat/lng, is_default | add `delivery_zone_id` when zones exist |
 | | `favorites` | user_id, item_type (`product`, `gift_box`), product_id?, gift_box_id?, created_at | `uq_favorites_user_id_item`; owned by Customer Profiles (ADR-0012) |
 | Catalog | `categories` | slug, name_ar, name_en, parent_id, sort_order | |
@@ -308,7 +311,7 @@ Module interaction (one-way): Orders → Cart, Pricing, Inventory, Shipping, Cus
 | Area | Plan |
 |---|---|
 | Environments | `local` (developer machine), `staging` (same compose stack, small VPS or same VPS with separate DB/ports, seeded fake data), `production` |
-| Containers | One Dockerfile per app (multi-stage builds), `docker-compose.yml` with nginx, frontend, backend, postgres, redis, plus a `cron` service for scheduled jobs |
+| Containers | **Backend built** (ADR-0014): multi-stage `backend/Dockerfile`, root `docker-compose.yml` + `.dev.yml` + `.prod.yml` with postgres 17, redis 7, migrate, backend, nginx, db-backup ([deployment-and-environments.md](../operations/deployment-and-environments.md)). Frontend image pending |
 | CI | On every push/PR: install, typecheck, lint, unit tests, integration tests against Postgres + Redis service containers, build images |
 | CD | On tag: push images to a registry, SSH deploy to the VPS: pull images → run `migrate:latest` → restart services → check `/api/health` → roll back to previous tag on failure |
 | Secrets | `.env` files on the server only (permissions 600), never in git or images; separate secrets per environment; rotate JWT secrets with a planned forced re-login |

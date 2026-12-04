@@ -1,6 +1,6 @@
 import {Knex} from "knex";
 import {inject, injectable} from "tsyringe";
-import {v4 as uuidv4} from "uuid";
+import {randomUUID} from "node:crypto";
 import {TOKENS} from "../../../lib/di/tokens";
 import {env} from "../../../lib/config/env";
 import type {Logger} from "../../../lib/logger/logger";
@@ -39,7 +39,7 @@ export class SessionService {
     async start(user: User, trx?: Knex.Transaction): Promise<SessionTokens> {
         const now = nowUtc();
         const familyExpiresAt = addDuration(now, env.auth.refreshAbsoluteTtlMs);
-        const tokens = await this.issueRefreshToken(user, uuidv4(), now, familyExpiresAt, trx);
+        const tokens = await this.issueRefreshToken(user, randomUUID(), now, familyExpiresAt, trx);
         this.logger.info("Session started", {userId: user.id});
         return tokens;
     }

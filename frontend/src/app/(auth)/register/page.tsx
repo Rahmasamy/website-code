@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RegisterPage() {
-  return <RegisterForm showTopBar={true} routeStyle="standalone" />;
+  return <RegisterForm showTopBar={true} />;
 }

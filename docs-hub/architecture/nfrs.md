@@ -37,7 +37,7 @@ Measurable quality requirements for DAFA. Each row says how it is measured, the 
 | NFR-AVL-02 | Health reflects real dependencies | Health endpoint checks DB and Redis; 503 when either is down | Required | Required | Integration test `GET /api/health` | Backend (platform) | #7, #8 | Met |
 | NFR-REL-01 | Recover from server loss | Recovery time objective (RTO) | ≤ 4 h | ≤ 1 h | Quarterly rebuild drill from compose file + backup | DevOps | #7 | Planned |
 | NFR-REL-02 | Limit data loss | Recovery point objective (RPO) | ≤ 24 h (nightly dump) | ≤ 15 min (managed DB with point-in-time recovery) | Monthly restore drill into staging | DevOps | #7 | Planned |
-| NFR-REL-03 | Backups are reliable | Nightly backup success rate; retention | 100%; 30 days | same | Backup job alert on failure | DevOps | #7 | Planned |
+| NFR-REL-03 | Backups are reliable | Nightly backup success rate; retention | 100%; 30 days | same | Backup job alert on failure | DevOps | #7 | Partial (nightly backup service + verified restore drill; offsite copy pending D19) |
 | NFR-REL-04 | Deploys do not break service | Failed-deploy rollback time; downtime per deploy | < 10 min rollback; < 30 s restart | zero-downtime (2 instances) | CD pipeline health check + previous image kept | DevOps | #11 | Planned |
 | NFR-REL-05 | Graceful shutdown | In-flight requests finish; DB and Redis closed; forced exit after timeout | 10 s timeout | same | Code review of `server.ts` | Backend | #11 | Met |
 | NFR-REL-06 | Dependency failures degrade gracefully | Redis down: rate limits fail open, strict idempotency fails closed; email failure never blocks an order | Required | Required | Integration tests; code review | Backend | #8, #10 | Partial (limits and idempotency built; orders not built) |

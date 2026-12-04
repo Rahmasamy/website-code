@@ -20,6 +20,8 @@ The skills in `.claude/skills/` (`nodejs-best-practices`, `nodejs-backend-patter
 | Migrations | `npm run migrate:latest`, `npm run migrate:rollback`, `npm run migrate:make -- <name>` |
 | Seed first admin | `SEED_ADMIN_EMAIL=… SEED_ADMIN_PHONE=… SEED_ADMIN_NAME=… SEED_ADMIN_PASSWORD=… npm run seed:run` |
 | Reset dev DB schema (destructive, ask first) | `npm run db:reset` |
+| Docker dev stack (Postgres 17, Redis 7, backend with hot reload) | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --watch` (from the repository root; see `docs-hub/operations/deployment-and-environments.md`) |
+| Docker infra only (backend on host) | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis` |
 | Lint | `npm run lint`: **no ESLint config yet**, report as skipped |
 
 ## 3. Structure (preserve it)

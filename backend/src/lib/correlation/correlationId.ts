@@ -1,5 +1,5 @@
 import type {Request, Response, NextFunction} from "express";
-import {v4 as uuidv4} from 'uuid';
+import {randomUUID} from 'node:crypto';
 import {HTTP_HEADERS} from "../http/headers";
 import {runWithRequestContext} from "./request-context";
 
@@ -20,7 +20,7 @@ function isAcceptableIncomingId(value: unknown): value is string {
  */
 export function correlationId(req: Request, res: Response, next: NextFunction) {
     const incoming = req.get(HTTP_HEADERS.CORRELATION_ID);
-    const id = isAcceptableIncomingId(incoming) ? incoming : uuidv4();
+    const id = isAcceptableIncomingId(incoming) ? incoming : randomUUID();
 
     req.correlationId = id;
     res.setHeader(HTTP_HEADERS.CORRELATION_ID, id);

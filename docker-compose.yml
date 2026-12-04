@@ -1,3 +1,4 @@
+
 # DAFA stack: shared service definitions (spec docs-hub/specs/dockerization.md, ADR-0014).
 # Never run this file alone; combine it with an overlay:
 #   dev:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d

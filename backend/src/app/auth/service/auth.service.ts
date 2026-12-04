@@ -16,7 +16,7 @@ import {
 import {emailVerificationEmail, passwordResetEmail} from "../templates/otp-emails";
 import {EmailNotVerifiedError, IncorrectCredentialsError, InvalidOTPError} from "../errors";
 import {OtpPurpose, RefreshTokenRevokedReason} from "../enums";
-import {comparePassword} from "../utils";
+import {comparePassword, generateRefreshToken, hashPassword} from "../utils";
 import {OtpService} from "./otp.service";
 import {SessionService, SessionTokens} from "./session.service";
 
@@ -83,7 +83,10 @@ export class AuthService {
 
     login = async (data: LoginDTO): Promise<SessionResult> => {
         const user = await this.userService.findForAuthentication(data.email);
-        if (!user || !(await comparePassword(data.password, user.passwordHash))) {
+        // Always run one bcrypt comparison so response time does not reveal whether the email exists.
+        const passwordHash = user?.passwordHash ?? await this.dummyPasswordHash();
+        const passwordMatches = await comparePassword(data.password, passwordHash);
+        if (!user || !passwordMatches) {
             throw new IncorrectCredentialsError();
         }
         // Checked only after the password is proven, so it cannot be used to discover accounts.
@@ -130,6 +133,14 @@ export class AuthService {
 
     logoutAll = async (userId: number): Promise<void> => {
         await this.sessionService.revokeAllForUser(userId, RefreshTokenRevokedReason.LOGOUT_ALL);
+    }
+
+    private dummyHash: Promise<string> | undefined;
+
+    /** A bcrypt hash of a random value, created once, used to equalize login timing for unknown emails. */
+    private dummyPasswordHash(): Promise<string> {
+        this.dummyHash ??= hashPassword(generateRefreshToken());
+        return this.dummyHash;
     }
 
     private async sendVerificationEmail(to: string, otp: string): Promise<void> {

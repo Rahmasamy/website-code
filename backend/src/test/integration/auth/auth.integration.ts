@@ -78,6 +78,14 @@ function cookieValue(res: request.Response, name: string): string | undefined {
     return raw?.split(";")[0].slice(name.length + 1);
 }
 
+// Rate-limit keys are per client IP + email; supertest connects from loopback in one of these forms.
+const LOOPBACK_IPS = ["::ffff:127.0.0.1", "127.0.0.1", "::1"];
+async function resetRateLimit(limiter: string, email: string) {
+    for (const ip of LOOPBACK_IPS) {
+        await cacheProvider.del(`rate-limit:${limiter}:${ip}:${email}`);
+    }
+}
+
 async function loginAgent(user: ReturnType<typeof identity>) {
     const agent = request.agent(app);
     const res = await agent.post("/api/auth/login").send({email: user.email, password: user.password});
@@ -145,12 +153,29 @@ describe("register and email verification", () => {
         expect(fifth.statusCode).toBe(HttpStatus.FORBIDDEN);
         expect(fifth.body.error.code).toBe(ErrorCode.OTP_LOCKED);
 
+        // Isolate the OTP lock from the per-IP rate limit (same threshold); the limit has its own test below.
+        await resetRateLimit("verify-email", user.email);
         const right = await request(app).post("/api/auth/verify-email").send({email: user.email, otp});
         expect(right.body.error.code).toBe(ErrorCode.OTP_LOCKED);
 
         await request(app).post("/api/auth/resend-verification").set(HTTP_HEADERS.IDEMPOTENCY_KEY, `k-${Date.now()}`).send({email: user.email});
+        await resetRateLimit("verify-email", user.email);
         const fresh = await request(app).post("/api/auth/verify-email").send({email: user.email, otp: lastOtpFor(user.email)});
         expect(fresh.statusCode).toBe(HttpStatus.OK);
+    });
+
+    it("rate-limits verification attempts per IP and email", async () => {
+        const user = identity();
+        await request(app).post("/api/auth/register").send(user);
+        const attempts = Number(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS);
+        for (let i = 0; i < attempts; i++) {
+            await request(app).post("/api/auth/verify-email").send({email: user.email, otp: "000000"});
+        }
+
+        const blocked = await request(app).post("/api/auth/verify-email").send({email: user.email, otp: lastOtpFor(user.email)});
+
+        expect(blocked.statusCode).toBe(HttpStatus.TOO_MANY_REQUESTS);
+        expect(blocked.body.error.code).toBe(ErrorCode.RATE_LIMITED);
     });
 
     it("AC12: resend-verification answers the same for unknown, unverified and verified emails", async () => {

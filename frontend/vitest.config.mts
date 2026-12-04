@@ -8,9 +8,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
-      { find: /^@\/components\/(.*)$/, replacement: path.resolve(__dirname, "components/$1") },
-      { find: /^@\/lib\/(.*)$/, replacement: path.resolve(__dirname, "lib/$1") },
-      { find: /^@\/(.*)$/, replacement: path.resolve(__dirname, "src/$1") },
+      { find: /^@\/components\/(.*)$/, replacement: path.resolve(import.meta.dirname, "components/$1") },
+      { find: /^@\/lib\/(.*)$/, replacement: path.resolve(import.meta.dirname, "lib/$1") },
+      { find: /^@\/(.*)$/, replacement: path.resolve(import.meta.dirname, "src/$1") },
     ],
   },
   test: {

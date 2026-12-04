@@ -42,7 +42,7 @@ test.describe("storefront smoke", () => {
   });
 
   test("OTP page accepts typed digits", async ({ page }) => {
-    await page.goto("/verify-otp");
+    await page.goto("/verify-otp?flow=register&email=sara%40example.test");
 
     const firstBox = page.getByLabel("رقم التحقق 1");
     await firstBox.click();

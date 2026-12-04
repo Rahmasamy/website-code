@@ -15,8 +15,8 @@ Conceptual modules from the product plan mapped onto the real backend (`backend/
 
 | Module | Status | Code location | Owns (tables) | Public service API | Depends on |
 |---|---|---|---|---|---|
-| Identity & Access | **Built** | `app/auth` | `password_resets` | `AuthService`: register, login, forgetPassword, resetPassword, refresh | Customer Profiles (`UserService`), email provider |
-| Customer Profiles | **Built** (users + addresses); favorites planned (ADR-0012) | `app/user`, `app/customer-address`, `app/favorite` (planned) | `users`, `customer_addresses`, `favorites` (planned) | `UserService`: create, getByUserId, updateProfile, findForAuthentication, findActiveById, changePassword · `CustomerAddressService`: getByUserId, create, update, remove · `FavoriteService` (planned): list, add, remove | Catalog, Gift Boxes (read, to validate items) |
+| Identity & Access | **Built** | `app/auth` | `auth_otps`, `refresh_tokens` | `AuthService`: register, verifyEmail, resendVerification, login, forgetPassword, resetPassword, refresh, logout, logoutAll | Customer Profiles (`UserService`), email provider |
+| Customer Profiles | **Built** (users + addresses); favorites planned (ADR-0012) | `app/user`, `app/customer-address`, `app/favorite` (planned) | `users`, `customer_addresses`, `favorites` (planned) | `UserService`: create, getByUserId, updateProfile, findForAuthentication, findActiveById, changePassword, markEmailVerified · `CustomerAddressService`: getByUserId, create, update, remove · `FavoriteService` (planned): list, add, remove | Catalog, Gift Boxes (read, to validate items) |
 | Platform health | **Built** | `app/health` | — | `GET /api/health` | DB, Redis |
 | Catalog | Planned | `app/catalog` | products, variants, brands, categories, media, age suitability | read models for storefront; admin CRUD | Inventory (availability) |
 | Collections | Planned | `app/collection` | collections, collection items | listing by collection | Catalog |

@@ -48,7 +48,11 @@ SEED_ADMIN_NAME="DAFA Admin" SEED_ADMIN_PASSWORD='a-long-unique-password' \
 npm run seed:run
 ```
 
-### Checks
+### Docker (alternative to local Postgres/Redis)
+
+The repository root has a Compose stack (Postgres 17, Redis 7, migrations, backend). See [deployment-and-environments.md](deployment-and-environments.md) for setup; in short: copy `.env.example` → `.env` and `backend/.env.docker.example` → `backend/.env.docker`, then `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --watch`. Postgres is on host port 5433 and Redis on 6380 by default.
+
+## Checks
 
 ```bash
 npm run typecheck

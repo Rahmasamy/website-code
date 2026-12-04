@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
-  return <LoginForm showTopBar={true} routeStyle="standalone" />;
+  return <LoginForm showTopBar={true} />;
 }

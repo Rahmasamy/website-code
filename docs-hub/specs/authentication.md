@@ -161,28 +161,66 @@ Indexes: `idx_refresh_tokens_user_id`, `idx_refresh_tokens_family_id`. No IP/use
 
 ---
 
-## Frontend part (built only after backend approval)
+## Frontend part (status: draft, awaiting approval; backend part approved and built)
 
-### Existing routes and components affected
+Decisions: [ADR-0015](../adr/0015-frontend-data-layer-and-api-proxy.md) (TanStack Query, same-origin `/api`). Scope (owner, 2026-12-04): full auth flow (login, register, verify-email OTP + resend, forgot/reset password, logout, logout everywhere, signed-in navbar, protected routes). The Google sign-in buttons and the "Remember me" checkbox are removed (no backend support; sessions are always 7 days sliding).
 
-`(auth)` pages and `src/modules/auth/components/{RegisterForm,VerifyOtpForm,LoginForm,ForgotPasswordForm,ResetPasswordForm,StepSuccess}.tsx`; placeholders to implement: `src/shared/api/{api-client,env}.ts`, `src/shared/types/api-error.ts`, `src/modules/auth/{services,hooks,types,config,store}/*`, `src/modules/User/services/user.ts`; `Navbar` (signed-in state, logout), `ProfilePage` (logout, logout everywhere), `proxy.ts` (UX redirects).
+### Files (existing placeholders are filled; new files only inside existing module folders)
+
+| Layer | File | Content |
+|---|---|---|
+| Config | `frontend/next.config.ts` | Add a rewrite `/api/:path*` → `${BACKEND_URL}/api/:path*` (keeps existing redirects); fails clearly if `BACKEND_URL` is missing |
+| Config | `frontend/.env.example` (new, committed) + `.gitignore` exception | `BACKEND_URL=http://localhost:5000` (server-only) |
+| Dependency | `@tanstack/react-query` | the only new package |
+| API | `src/shared/api/api-client.ts` | `apiRequest<T>()`: relative `/api` URLs, `credentials: "include"`, JSON, envelope parsing, `ApiError`, single-flight refresh + one retry on 401 for non-`/auth/*` paths, optional `Idempotency-Key` |
+| API | `src/shared/api/env.ts` | API path prefix constant (no secrets, no base URL in the browser) |
+| Types | `src/shared/types/api-error.ts` | `ApiError` class, `ApiErrorCode` union (backend codes in use), `FieldError` |
+| Utils | `src/shared/lib/utils/Error/get-error-message.ts` | Arabic message per error code; `fieldErrors(error)` from `VALIDATION_FAILED.details` |
+| Query | `src/shared/lib/react-query/query-client.ts` | `makeQueryClient()` (no retries on 4xx), shared query keys |
+| Provider | `src/providers/query-provider.tsx` | `"use client"` `QueryClientProvider`; wrapped around `children` in `src/app/layout.tsx` |
+| Auth types | `src/modules/auth/types/auth.types.ts` | inputs for every endpoint, `AuthUser` |
+| Auth config | `src/modules/auth/config/api.config.ts` | endpoint paths |
+| Auth services | `src/modules/auth/services/{register,login,verify-otp,forgot-password,reset-password,logout}.ts` | one typed function per endpoint (verify + resend; logout + logout-all) |
+| Auth hooks | `src/modules/auth/hooks/{useRegister,useLogin,useVerifyOtp,useForgetPassword,useResetPassword}.ts` + new `useLogout.ts` | `useMutation` wrappers; success updates/invalidates the current-user query |
+| Reset state | `src/modules/auth/store/auth.store.ts` | in-memory pending reset `{email, otp}` carried from the OTP page to the reset page (never persisted; lost on reload by design) |
+| User | `src/modules/User/{types/user.types.ts, services/user.ts}` + new `src/modules/User/hooks/useCurrentUser.ts` | `GET /api/user/me` query; 401 → signed out (`null`) |
+| Components | `RegisterForm`, `LoginForm`, `VerifyOtpForm`, `ForgotPasswordForm`, `ResetPasswordForm`, `StepSuccess` | replace `setTimeout` placeholders with hooks; map API errors to fields/banners; remove Google buttons and Remember me |
+| Navigation | `src/modules/Navbar/Navbar.tsx` | show the profile link when signed in, the login link otherwise |
+| Profile | `src/modules/Profile/ProfilePage.tsx` | wire "تسجيل الخروج" to logout; add "تسجيل الخروج من كل الأجهزة" |
+| Proxy | `frontend/proxy.ts` | matcher `/profile`, `/favorites`, `/checkout`, `/dashboard`: no `session` cookie → redirect `/login?next=<path>` (UX only) |
+
+`src/modules/User/hooks/` is a new sub-folder inside an existing module, following the documented module convention (`components/ hooks/ services/ types/`); approving this part approves it.
 
 ### Behavior
 
-- Register → `/verify-otp?flow=register&email=…` → on success go to `/profile` (or the `next` URL). Login with `EMAIL_NOT_VERIFIED` → send to verify page with "resend code".
-- Forgot → verify page (`flow=reset`) → reset form → success → `/login`.
-- API client: `credentials: "include"`, envelope parsing, typed errors by `error.code`; on 401 it calls `POST /api/auth/refresh` once (single in-flight refresh shared by concurrent requests) then retries; on refresh failure it marks the user signed out.
-- Signed-in state from `GET /api/user/me`; no tokens in JS or storage.
-- `proxy.ts`: matcher for `/profile`, `/favorites`, `/checkout`, `/dashboard`; if no `session` cookie, redirect to `/login?next=…` (UX only).
-- States: loading (`Button isLoading`), field errors from `VALIDATION_FAILED.details`, generic auth errors, OTP locked → "request a new code", resend countdown (exists), rate limited → show retry time.
-- Accessibility: labelled fields, errors with `aria-describedby`, OTP group (exists), focus on first error, live region for success messages. RTL; email/phone/OTP fields `dir="ltr"` (exists).
-- Security/privacy: no personal data in storage or logs; generic messages for auth failures.
+- **Register** → 201 → `/verify-otp?flow=register&email=…` (email only, never the code). 409 → "this email or phone is already registered" with a link to login.
+- **Verify (register flow)** → `POST /verify-email` → cookies set → current user cached → redirect to `next` (validated relative path) or `/profile`. Resend → `POST /resend-verification` with a new `Idempotency-Key`, restarts the existing 45 s countdown. `INVALID_OTP` → field error; `OTP_LOCKED` → "too many attempts, request a new code" with resend focused.
+- **Login** → 200 → redirect to `next` or `/profile`. `EMAIL_NOT_VERIFIED` → send to `/verify-otp?flow=register&email=…` and trigger a resend. `INVALID_CREDENTIALS` → generic message (no field hint).
+- **Forgot** → `POST /forget-password` (Idempotency-Key per submit, reused on retry) → `/verify-otp?flow=reset&email=…`. **Verify (reset flow)** stores `{email, otp}` in memory → `/reset-password`. **Reset** → `POST /reset-password` → success step → `/login`. A wrong or expired code at reset sends the user back to the OTP page with the error. Missing in-memory state (reload) → back to forgot password.
+- **Logout** → `POST /logout` → current user cleared → `/login`. **Logout everywhere** → `POST /logout-all` → same.
+- **Rate limited (429)** → message with the `Retry-After` seconds; submit disabled meanwhile.
+- **Session expiry**: any 401 on a non-auth request triggers one refresh; if refresh fails, the user becomes signed out and protected pages redirect to login.
+- All submit buttons use `Button isLoading` (prevents double submit); errors are announced (`role="alert"`), fields keep their values; layout stays RTL with LTR email/phone/OTP inputs.
+
+### Acceptance criteria (frontend)
+
+- FE1: Register with valid data navigates to the OTP page; the right code signs the user in and the navbar shows the profile link.
+- FE2: Login with an unverified account lands on the OTP page with a new code sent; with wrong credentials shows the generic error without clearing the email.
+- FE3: Forgot → OTP → reset → login works end to end; a wrong code shows an error and returns to the OTP step.
+- FE4: Logout (and logout everywhere) returns to `/login`; the navbar shows the login link; `/profile` then redirects to `/login?next=/profile`.
+- FE5: After login with `?next=/checkout`, the user lands on `/checkout`; an absolute or external `next` is ignored.
+- FE6: When the access token expires, the next API call refreshes transparently (one refresh for concurrent calls) and succeeds.
+- FE7: Validation errors from the API appear under the matching fields; 429 shows the retry time.
+- FE8: No token or OTP is stored in localStorage/sessionStorage or appears in a URL.
+- FE9: Google buttons and Remember me are gone; typecheck, unit/component tests, build and e2e pass.
 
 ### Frontend test plan
 
-- Component: forms show field errors from API details; OTP locked state; Button loading prevents double submit.
-- E2E (Playwright, against the running backend or mocked documented responses): register → verify → profile; login unverified → verify; forgot → reset → login; logout clears signed-in state; protected route redirects to `/login`.
+- Unit: `api-client` (envelope parsing, `ApiError`, single-flight refresh, no refresh for `/auth/*`), `get-error-message`, safe `next` redirect helper.
+- Component (Vitest + Testing Library, mocked services): LoginForm (generic error, unverified redirect, loading state), RegisterForm (field errors from API details), VerifyOtpForm (locked state, resend), ResetPasswordForm (missing state → redirect).
+- E2E (Playwright, `page.route` mocking the documented responses): register → verify → profile; login unverified → verify; forgot → reset → login; logout + protected redirect.
+- Manual QA against the real backend (Docker stack): FE1–FE8 with real cookies and emails captured from logs.
 
 ### Frontend docs to update
 
-`data-fetching-and-api-integration.md`, `state-and-forms.md`, `nextjs-routing-and-rendering.md` (proxy matcher), `frontend-security.md`, `storefront-requirements.md`.
+`data-fetching-and-api-integration.md`, `state-and-forms.md`, `nextjs-routing-and-rendering.md` (rewrite + proxy matcher), `frontend-security.md`, `existing-folder-structure.md`, `frontend-quickstart.md` (`BACKEND_URL`), `storefront-requirements.md`, `frontend/CLAUDE.md` (stack: TanStack Query).

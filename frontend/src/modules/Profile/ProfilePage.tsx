@@ -17,6 +17,10 @@ import {
   LogOutIcon,
   CheckCircleIcon,
 } from "@/shared/components/icons/Icons";
+import { useRouter } from "next/navigation";
+import { useLogout, useLogoutAll } from "@/modules/auth/hooks/useLogout";
+import { AUTH_ROUTES } from "@/modules/auth/config/api.config";
+import { getErrorMessage } from "@/shared/lib/utils/Error/get-error-message";
 
 type ProfileTab = "info" | "orders" | "addresses" | "security";
 
@@ -93,6 +97,24 @@ const initialAddresses: AddressRecord[] = [
 
 export function ProfilePage() {
   const [activeTab, setActiveTab] = useState<ProfileTab>("info");
+  const router = useRouter();
+  const logout = useLogout();
+  const logoutAll = useLogoutAll();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  const handleLogout = () => {
+    setLogoutError(null);
+    // Local session state is cleared even if the request fails (see useLogout).
+    logout.mutate(undefined, { onSettled: () => router.replace(AUTH_ROUTES.LOGIN) });
+  };
+
+  const handleLogoutAll = () => {
+    setLogoutError(null);
+    logoutAll.mutate(undefined, {
+      onSuccess: () => router.replace(AUTH_ROUTES.LOGIN),
+      onError: (error) => setLogoutError(getErrorMessage(error)),
+    });
+  };
   const [fullName, setFullName] = useState("سارة أحمد");
   const [email, setEmail] = useState("sara@dafa.eg");
   const [phone, setPhone] = useState("01012345678");
@@ -232,13 +254,27 @@ export function ProfilePage() {
                 <HeartIcon size={18} />
                 <span>قائمة المفضلة</span>
               </Link>
-              <Link
-                href="/login"
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-small font-semibold text-error hover:bg-rose-light/40 transition-colors"
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={logout.isPending || logoutAll.isPending}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-small font-semibold text-error hover:bg-rose-light/40 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <LogOutIcon size={18} />
-                <span>تسجيل الخروج</span>
-              </Link>
+                <span>{logout.isPending ? "جاري تسجيل الخروج..." : "تسجيل الخروج"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogoutAll}
+                disabled={logout.isPending || logoutAll.isPending}
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-caption font-medium text-text-muted hover:bg-cream transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <LogOutIcon size={16} />
+                <span>{logoutAll.isPending ? "جاري تسجيل الخروج..." : "تسجيل الخروج من كل الأجهزة"}</span>
+              </button>
+              {logoutError && (
+                <p role="alert" className="px-4 pt-2 text-caption text-error">{logoutError}</p>
+              )}
             </div>
           </aside>
 

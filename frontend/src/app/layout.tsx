@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, Noto_Sans_Arabic } from "next/font/google";
 import "./globals.css";
+import { QueryProvider } from "@/providers/query-provider";
 
 // Self-hosted at build time by next/font (no runtime request to Google, no layout shift).
 // The CSS variables are used by tailwind.config.js (font-arabic, font-sans), globals.css and designSystem.ts.
@@ -32,7 +33,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={`${notoSansArabic.variable} ${dmSans.variable}`}>
       <body className="bg-cream text-charcoal font-arabic antialiased min-h-screen selection:bg-rose-light selection:text-taupe-dark">
-        {children}
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

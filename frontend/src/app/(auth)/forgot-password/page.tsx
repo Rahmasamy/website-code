@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function ForgotPasswordPage() {
-  return <ForgotPasswordForm showTopBar={true} routeStyle="standalone" />;
+  return <ForgotPasswordForm showTopBar={true} />;
 }

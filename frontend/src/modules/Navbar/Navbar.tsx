@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/shared/components/common/BrandLogo/BrandLogo";
 import { Button } from "@/shared/components/common/Buttons/Button";
+import { useCurrentUser } from "@/modules/User/hooks/useCurrentUser";
 import {
   CartIcon,
   HeartIcon,
@@ -15,6 +16,7 @@ import {
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isSignedIn } = useCurrentUser();
   const [searchOpen, setSearchOpen] = useState(false);
 
   const navLinks = [
@@ -103,6 +105,7 @@ export function Navbar() {
 
             {/* User Account / Profile */}
             <div className="hidden sm:flex items-center gap-2">
+              {isSignedIn ? (
               <Link href="/profile">
                 <Button
                   variant="outline"
@@ -114,11 +117,13 @@ export function Navbar() {
                   حسابي
                 </Button>
               </Link>
+              ) : (
               <Link href="/login">
                 <Button variant="primary" size="sm" className="text-small">
                   دخول
                 </Button>
               </Link>
+              )}
             </div>
 
             {/* Mobile Menu Hamburger */}
@@ -170,16 +175,19 @@ export function Navbar() {
                   قائمة المفضلة (3)
                 </Button>
               </Link>
+              {isSignedIn ? (
               <Link href="/profile" onClick={() => setMobileMenuOpen(false)}>
                 <Button variant="outline" size="md" fullWidth>
                   حسابي الشخصي
                 </Button>
               </Link>
+              ) : (
               <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
                 <Button variant="primary" size="md" fullWidth>
                   تسجيل الدخول / حساب جديد
                 </Button>
               </Link>
+              )}
             </div>
           </nav>
         </div>

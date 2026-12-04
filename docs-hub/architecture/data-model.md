@@ -25,15 +25,32 @@ PostgreSQL, accessed through Knex. Schema changes are raw-SQL migrations in `bac
 | created_at, updated_at | TIMESTAMPTZ NOT NULL | set by the application |
 | deleted_at | TIMESTAMPTZ NULL | soft delete; queries filter `deleted_at IS NULL` |
 
-### `password_resets` (Identity & Access)
+### `auth_otps` (Identity & Access)
 | Column | Type | Notes |
 |---|---|---|
 | id | BIGSERIAL PK | |
-| user_id | BIGINT NOT NULL | `fk_password_resets_user_id` → users ON DELETE CASCADE; `idx_password_resets_user_id` |
-| otp_hash | CHAR(64) NOT NULL | SHA-256 of the 6-digit OTP; the OTP itself is never stored |
-| expires_at | TIMESTAMPTZ NOT NULL | now + `PASSWORD_RESET_OTP_TTL` |
-| consumed_at | TIMESTAMPTZ NULL | set once, atomically, with the password change |
+| user_id | BIGINT NOT NULL | `fk_auth_otps_user_id` → users ON DELETE CASCADE |
+| purpose | VARCHAR(30) NOT NULL | `chk_auth_otps_purpose`: `email_verification`, `password_reset`; `idx_auth_otps_user_id_purpose` |
+| otp_hash | CHAR(64) NOT NULL | SHA-256 of the 6-digit code |
+| failed_attempts | SMALLINT NOT NULL | locked at `OTP_MAX_ATTEMPTS` |
+| expires_at | TIMESTAMPTZ NOT NULL | |
+| consumed_at, invalidated_at | TIMESTAMPTZ NULL | single use; superseded by a newer code |
 | created_at | TIMESTAMPTZ NOT NULL | |
+
+### `refresh_tokens` (Identity & Access)
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGSERIAL PK | |
+| user_id | BIGINT NOT NULL | `fk_refresh_tokens_user_id` → users ON DELETE CASCADE; `idx_refresh_tokens_user_id` |
+| family_id | UUID NOT NULL | session family; `idx_refresh_tokens_family_id` |
+| token_hash | CHAR(64) NOT NULL | `uq_refresh_tokens_token_hash` |
+| expires_at | TIMESTAMPTZ NOT NULL | sliding expiry |
+| family_expires_at | TIMESTAMPTZ NOT NULL | absolute cap |
+| used_at, revoked_at | TIMESTAMPTZ NULL | rotation and revocation |
+| revoked_reason | VARCHAR(20) NULL | `logout`, `logout_all`, `password_reset`, `reuse_detected` |
+| created_at | TIMESTAMPTZ NOT NULL | |
+
+Migration `20261204120000_auth_otps_refresh_tokens_email_verification.ts` also adds `users.email_verified_at TIMESTAMPTZ NULL` (existing users backfilled as verified) and drops `password_resets`.
 
 ### `customer_addresses` (Customer Profiles)
 | Column | Type | Notes |

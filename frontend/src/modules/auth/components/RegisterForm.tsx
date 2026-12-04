@@ -5,43 +5,43 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Input } from "@/shared/components/common/Input/Input";
 import { Button } from "@/shared/components/common/Buttons/Button";
-import {
-  UserIcon,
-  MailIcon,
-  PhoneIcon,
-  LockIcon,
-  EyeIcon,
-  EyeOffIcon,
-  GoogleIcon,
-} from "@/shared/components/icons/Icons";
+import { UserIcon, MailIcon, PhoneIcon, LockIcon, EyeIcon, EyeOffIcon } from "@/shared/components/icons/Icons";
+import { getErrorMessage, getFieldErrors } from "@/shared/lib/utils/Error/get-error-message";
 import { AuthSplitLayout } from "./AuthSplitLayout";
+import { AuthFormError } from "./AuthFormError";
+import { useRegister } from "../hooks/useRegister";
+import { AUTH_ROUTES, verifyOtpUrl } from "../config/api.config";
+import { isStrongPassword, isValidPhone, PASSWORD_RULES_MESSAGE } from "../config/validation";
 
 interface RegisterFormProps {
   showTopBar?: boolean;
 }
 
-export function RegisterForm({
-  showTopBar = true,
-}: RegisterFormProps) {
+type RegisterField = "fullName" | "email" | "phone" | "password" | "confirmPassword" | "terms";
+
+/** API field names that differ from this form's field names. */
+const API_FIELD_MAP = { name: "fullName" };
+
+export function RegisterForm({ showTopBar = true }: RegisterFormProps) {
   const router = useRouter();
+  const register = useRegister();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<RegisterField, string>>>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const routes = {
-    login: "/login",
-    otp: "/verify-otp",
-          };
+  const clearError = (field: RegisterField) => {
+    if (errors[field]) setErrors((p) => ({ ...p, [field]: undefined }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const nextErrors: Record<string, string> = {};
+    const nextErrors: Partial<Record<RegisterField, string>> = {};
 
     if (!fullName.trim()) {
       nextErrors.fullName = "من فضلك أدخلي اسمك بالكامل";
@@ -49,11 +49,11 @@ export function RegisterForm({
     if (!email.trim() || !email.includes("@")) {
       nextErrors.email = "من فضلك أدخلي بريد إلكتروني صحيح";
     }
-    if (!phone.trim() || phone.length < 11) {
-      nextErrors.phone = "من فضلك أدخلي رقم موبايل صحيح";
+    if (!isValidPhone(phone.trim())) {
+      nextErrors.phone = "من فضلك أدخلي رقم موبايل صحيح (أرقام فقط)";
     }
-    if (!password || password.length < 6) {
-      nextErrors.password = "كلمة المرور يجب أن تكون 6 أحرف على الأقل";
+    if (!isStrongPassword(password)) {
+      nextErrors.password = PASSWORD_RULES_MESSAGE;
     }
     if (confirmPassword !== password) {
       nextErrors.confirmPassword = "كلمتا المرور غير متطابقتين";
@@ -68,13 +68,18 @@ export function RegisterForm({
     }
 
     setErrors({});
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      router.push(
-        `${routes.otp}?flow=register&email=${encodeURIComponent(email)}`
-      );
-    }, 900);
+    setFormError(null);
+    const trimmedEmail = email.trim();
+    register.mutate(
+      { name: fullName.trim(), email: trimmedEmail, phone: phone.trim(), password },
+      {
+        onSuccess: () => router.push(verifyOtpUrl("register", trimmedEmail)),
+        onError: (error) => {
+          setErrors(getFieldErrors(error, API_FIELD_MAP));
+          setFormError(getErrorMessage(error));
+        },
+      },
+    );
   };
 
   return (
@@ -84,18 +89,21 @@ export function RegisterForm({
       title="إنشاء حساب جديد"
       subtitle="استمتعي بتجربة تسوق مخصصة، تتبع فوري للطلبات، وحفظ البوكسات في مفضلتك."
       visualTitle="بدايات دافئة للأم والمولود"
-      visualSubtitle="انضمي لأكثر من 10,000 أم في مصر واحصلي على عروض حصرية وهدايا ترحيبية."
+      visualSubtitle="أنشئي حسابك لتتابعي طلباتك وتحفظي عناوينك وبوكساتك المفضلة في مكان واحد."
       imageUrl="/images/auth-register-visual.jpg"
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+        <AuthFormError message={formError} />
+
         <Input
           label="الاسم بالكامل"
           type="text"
           placeholder="مثال: سارة أحمد"
+          autoComplete="name"
           value={fullName}
           onChange={(e) => {
             setFullName(e.target.value);
-            if (errors.fullName) setErrors((p) => ({ ...p, fullName: "" }));
+            clearError("fullName");
           }}
           error={errors.fullName}
           icon={<UserIcon size={18} />}
@@ -109,10 +117,11 @@ export function RegisterForm({
             dir="ltr"
             className="text-right"
             placeholder="name@example.com"
+            autoComplete="email"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
-              if (errors.email) setErrors((p) => ({ ...p, email: "" }));
+              clearError("email");
             }}
             error={errors.email}
             icon={<MailIcon size={18} />}
@@ -125,10 +134,12 @@ export function RegisterForm({
             dir="ltr"
             className="text-right"
             placeholder="01xxxxxxxxx"
+            autoComplete="tel"
+            inputMode="numeric"
             value={phone}
             onChange={(e) => {
               setPhone(e.target.value);
-              if (errors.phone) setErrors((p) => ({ ...p, phone: "" }));
+              clearError("phone");
             }}
             error={errors.phone}
             icon={<PhoneIcon size={18} />}
@@ -141,12 +152,14 @@ export function RegisterForm({
             label="كلمة المرور"
             type={showPassword ? "text" : "password"}
             placeholder="••••••••"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (errors.password) setErrors((p) => ({ ...p, password: "" }));
+              clearError("password");
             }}
             error={errors.password}
+            helperText={errors.password ? undefined : PASSWORD_RULES_MESSAGE}
             icon={<LockIcon size={18} />}
             iconPosition="right"
             className="pl-11"
@@ -165,18 +178,18 @@ export function RegisterForm({
           label="تأكيد كلمة المرور"
           type={showPassword ? "text" : "password"}
           placeholder="أعيدي كتابة كلمة المرور"
+          autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => {
             setConfirmPassword(e.target.value);
-            if (errors.confirmPassword)
-              setErrors((p) => ({ ...p, confirmPassword: "" }));
+            clearError("confirmPassword");
           }}
           error={errors.confirmPassword}
           icon={<LockIcon size={18} />}
           iconPosition="right"
         />
 
-        {/* Terms Checkbox */}
+        {/* Terms Checkbox (unchecked by default: consent must be an explicit choice) */}
         <div>
           <label className="inline-flex items-center gap-2 text-caption text-charcoal cursor-pointer select-none">
             <input
@@ -184,20 +197,20 @@ export function RegisterForm({
               checked={acceptedTerms}
               onChange={(e) => {
                 setAcceptedTerms(e.target.checked);
-                if (errors.terms) setErrors((p) => ({ ...p, terms: "" }));
+                clearError("terms");
               }}
+              aria-invalid={Boolean(errors.terms)}
+              aria-describedby={errors.terms ? "register-terms-error" : undefined}
               className="w-4 h-4 rounded border-border accent-[#6F574C] cursor-pointer"
             />
             <span>
               أوافق على{" "}
-              <span className="font-semibold text-taupe-dark underline">
-                الشروط والأحكام
-              </span>{" "}
+              <span className="font-semibold text-taupe-dark underline">الشروط والأحكام</span>{" "}
               وسياسة الخصوصية الخاصة بدفا
             </span>
           </label>
           {errors.terms && (
-            <span className="block text-caption text-error mt-1">
+            <span id="register-terms-error" role="alert" className="block text-caption text-error mt-1">
               {errors.terms}
             </span>
           )}
@@ -205,34 +218,15 @@ export function RegisterForm({
 
         {/* Submit CTA */}
         <div className="pt-2">
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            isLoading={isLoading}
-          >
+          <Button type="submit" variant="primary" size="lg" fullWidth isLoading={register.isPending}>
             إنشاء الحساب وإرسال رمز التحقق
           </Button>
         </div>
 
-        {/* Google Signup */}
-        <button
-          type="button"
-          onClick={() => router.push(routes.otp)}
-          className="w-full h-11 rounded-full bg-white border border-border hover:border-taupe hover:bg-cream/50 text-charcoal font-medium text-small flex items-center justify-center gap-2.5 transition-all cursor-pointer"
-        >
-          <GoogleIcon size={18} />
-          <span>التسجيل السريع عبر Google</span>
-        </button>
-
         {/* Login Redirect */}
         <p className="text-center text-small text-text-muted pt-2">
           لديكِ حساب بالفعل؟{" "}
-          <Link
-            href={routes.login}
-            className="font-bold text-taupe-dark hover:underline"
-          >
+          <Link href={AUTH_ROUTES.LOGIN} className="font-bold text-taupe-dark hover:underline">
             تسجيل الدخول
           </Link>
         </p>
